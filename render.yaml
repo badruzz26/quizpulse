@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: quizpulse
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MAX_PLAYERS
+        value: "200"
+      - key: MAX_ROOMS
+        value: "25"

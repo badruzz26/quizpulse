@@ -1,0 +1,32 @@
+{
+  "name": "quizpulse",
+  "version": "1.0.0",
+  "description": "QuizPulse — 200-player real-time Kahoot-style live quiz web app with built-in music, topic picker, full manual question editor, and QR code join.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node test/load-test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "quiz",
+    "kahoot",
+    "multiplayer",
+    "socketio",
+    "realtime",
+    "qrcode"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "compression": "^1.8.0",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

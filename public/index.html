@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuizPulse — Live 200-Player Multiplayer Quiz Studio</title>
+    <meta
+      name="description"
+      content="Host live Kahoot-style trivia for up to 200 players with instant QR code join, built-in synthesized game music, curated topic packs, and a full manual question editor."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+    <!-- Sticky Studio Top Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button type="button" id="btn-brand-home" class="brand-btn" aria-label="QuizPulse Home">
+          <span class="brand-mark">Q</span>
+          <span class="brand-name">QuizPulse</span>
+        </button>
+
+        <div class="topbar-center">
+          <div id="topbar-pin-chip" class="live-pin-chip" hidden>
+            <span>PIN</span>
+            <strong id="topbar-pin-value">000 000</strong>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="audio-widget" title="Built-in QuizPulse music & sound effects">
+            <button
+              type="button"
+              id="btn-audio-toggle"
+              class="audio-toggle-btn is-playing"
+              aria-label="Toggle sound and music"
+              aria-pressed="true"
+            >
+              🔊
+            </button>
+            <select id="select-audio-theme" class="audio-select" aria-label="Music track">
+              <option value="funk">Studio Funk</option>
+              <option value="arcade">Arcade Pulse</option>
+              <option value="chill">Warm Lounge</option>
+              <option value="off">SFX Only</option>
+            </select>
+            <input
+              id="input-audio-volume"
+              class="audio-volume"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value="0.55"
+              aria-label="Master volume"
+            />
+          </div>
+
+          <button type="button" id="btn-exit-session" class="btn btn-secondary btn-sm" hidden>
+            Leave Session
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- ==================== VIEW 1: HOME ==================== -->
+      <section id="view-home" class="view-section">
+        <div class="home-grid">
+          <div>
+            <p class="home-eyebrow">Live Crowd Quiz Engine • Up to 200 Players</p>
+            <h1 class="home-title">Turn any room into a live quiz show in seconds.</h1>
+            <p class="home-subtitle">
+              Pick from 8 curated trivia topics or craft your own questions in the full manual
+              editor. Players scan a QR code on their phone and compete in real time with built-in
+              game-show music and speed-streak scoring.
+            </p>
+
+            <div class="home-cta-row">
+              <button type="button" id="btn-open-studio" class="btn btn-primary btn-lg">
+                Host a Quiz
+              </button>
+              <button type="button" id="btn-open-editor-direct" class="btn btn-secondary btn-lg">
+                Open Question Editor
+              </button>
+            </div>
+
+            <div class="home-specs">
+              <div class="spec-item">
+                <strong>200 Players</strong>
+                <span>Throttled WebSockets built for big rooms &amp; auditoriums</span>
+              </div>
+              <div class="spec-item">
+                <strong>8 Topics + Editor</strong>
+                <span>80 verified questions plus full manual builder &amp; JSON export</span>
+              </div>
+              <div class="spec-item">
+                <strong>QR + Built-in Music</strong>
+                <span>One-scan phone join and 3 live Web Audio music themes</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="join-card">
+            <div class="join-card-header">
+              <h2>Join a Live Game</h2>
+              <p>Enter the 6-digit Game PIN shown on the host screen or scan the QR code.</p>
+            </div>
+
+            <form id="form-join" class="form-stack" novalidate>
+              <div>
+                <label for="input-join-pin" class="field-label">Game PIN</label>
+                <input
+                  id="input-join-pin"
+                  class="input pin-input"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9\s]*"
+                  maxlength="7"
+                  placeholder="482 915"
+                  autocomplete="off"
+                  required
+                />
+              </div>
+
+              <div>
+                <label class="field-label">Pick Your Avatar</label>
+                <div id="avatar-picker" class="avatar-picker" role="radiogroup" aria-label="Avatar">
+                  <!-- Populated by app.js -->
+                </div>
+              </div>
+
+              <div>
+                <label for="input-join-name" class="field-label">Nickname</label>
+                <input
+                  id="input-join-name"
+                  class="input"
+                  type="text"
+                  maxlength="22"
+                  placeholder="e.g. CaptainNova"
+                  autocomplete="nickname"
+                  required
+                />
+              </div>
+
+              <div id="join-error" class="form-error" hidden></div>
+
+              <button type="submit" id="btn-join-submit" class="btn btn-dark btn-lg">
+                Join Game
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: HOST STUDIO ==================== -->
+      <section id="view-studio" class="view-section" hidden>
+        <div class="studio-header">
+          <div>
+            <h1 style="font-size: clamp(1.75rem, 3vw, 2.35rem);">Host Studio</h1>
+            <p>Launch a curated topic pack immediately or build a custom quiz from scratch.</p>
+          </div>
+
+          <div class="studio-tabs" role="tablist" aria-label="Host Studio mode">
+            <button
+              type="button"
+              id="tab-btn-topics"
+              class="studio-tab is-active"
+              role="tab"
+              aria-selected="true"
+            >
+              Topic Picker
+            </button>
+            <button
+              type="button"
+              id="tab-btn-editor"
+              class="studio-tab"
+              role="tab"
+              aria-selected="false"
+            >
+              Manual Question Editor
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Topic Picker -->
+        <div id="studio-panel-topics">
+          <div class="mix-bar">
+            <div class="mix-bar-info">
+              <h2>Quick Shuffle &amp; Multi-Topic Mix</h2>
+              <p id="mix-selection-summary">
+                Check any topics below to blend them, or shuffle across all 8 topics (80 questions).
+              </p>
+            </div>
+            <div class="mix-bar-controls">
+              <select id="mix-question-count" class="select" aria-label="Question count">
+                <option value="5">5 Questions</option>
+                <option value="10" selected>10 Questions</option>
+                <option value="15">15 Questions</option>
+                <option value="20">20 Questions</option>
+              </select>
+              <select id="mix-timer-select" class="select" aria-label="Default timer">
+                <option value="">Default Timers</option>
+                <option value="10">10s / Q</option>
+                <option value="15">15s / Q</option>
+                <option value="20">20s / Q</option>
+                <option value="30">30s / Q</option>
+              </select>
+              <button type="button" id="btn-mix-launch" class="btn btn-primary btn-sm">
+                Launch Mix
+              </button>
+              <button type="button" id="btn-mix-edit" class="btn btn-secondary btn-sm">
+                Edit Mix
+              </button>
+            </div>
+          </div>
+
+          <div id="topics-grid" class="topics-grid">
+            <!-- Populated by editor.js -->
+          </div>
+        </div>
+
+        <!-- Tab 2: Full Manual Question Editor -->
+        <div id="studio-panel-editor" hidden>
+          <div class="editor-layout">
+            <aside class="editor-sidebar">
+              <div class="saved-quizzes-box">
+                <label for="saved-quiz-select" class="field-label">Saved Quizzes</label>
+                <div class="saved-quizzes-row">
+                  <select id="saved-quiz-select" class="select" aria-label="Saved quizzes"></select>
+                  <button type="button" id="btn-new-quiz" class="btn btn-secondary btn-sm" title="New blank quiz">
+                    New
+                  </button>
+                  <button type="button" id="btn-delete-quiz" class="btn btn-danger btn-sm" title="Delete saved quiz">
+                    Del
+                  </button>
+                </div>
+              </div>
+
+              <div class="question-list-header">
+                <h3>Questions</h3>
+                <span id="editor-q-count" class="topic-meta" style="margin:0;">1 Q</span>
+              </div>
+
+              <div id="question-nav-list" class="question-nav-list"></div>
+
+              <button type="button" id="btn-add-question" class="btn btn-dark btn-sm">
+                + Add Question
+              </button>
+            </aside>
+
+            <div class="editor-main">
+              <div class="editor-quiz-bar">
+                <input
+                  id="editor-quiz-title"
+                  class="editor-title-input"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Enter quiz title..."
+                  aria-label="Quiz title"
+                />
+                <div class="editor-bar-actions">
+                  <button type="button" id="btn-save-quiz" class="btn btn-secondary btn-sm">
+                    Save
+                  </button>
+                  <button type="button" id="btn-import-json" class="btn btn-secondary btn-sm">
+                    Import JSON
+                  </button>
+                  <input id="input-import-json" type="file" accept="application/json,.json" hidden />
+                  <button type="button" id="btn-export-json" class="btn btn-secondary btn-sm">
+                    Export JSON
+                  </button>
+                </div>
+              </div>
+
+              <div class="editor-question-toolbar">
+                <strong id="editor-q-label">Question 1 of 1</strong>
+                <div class="editor-question-settings">
+                  <select id="editor-q-type" class="select" aria-label="Question type">
+                    <option value="multiple">4-Choice</option>
+                    <option value="boolean">True / False</option>
+                  </select>
+                  <select id="editor-q-timer" class="select" aria-label="Time limit">
+                    <option value="5">5 sec</option>
+                    <option value="10">10 sec</option>
+                    <option value="15">15 sec</option>
+                    <option value="20" selected>20 sec</option>
+                    <option value="30">30 sec</option>
+                    <option value="45">45 sec</option>
+                    <option value="60">60 sec</option>
+                  </select>
+                  <select id="editor-q-points" class="select" aria-label="Points multiplier">
+                    <option value="1" selected>Standard (1x)</option>
+                    <option value="2">Double Points (2x)</option>
+                    <option value="0">No Points (Poll)</option>
+                  </select>
+                  <button type="button" id="btn-q-up" class="btn btn-ghost btn-sm" title="Move question up">
+                    ↑
+                  </button>
+                  <button type="button" id="btn-q-down" class="btn btn-ghost btn-sm" title="Move question down">
+                    ↓
+                  </button>
+                  <button type="button" id="btn-q-duplicate" class="btn btn-ghost btn-sm" title="Duplicate question">
+                    Copy
+                  </button>
+                  <button type="button" id="btn-q-delete" class="btn btn-danger btn-sm" title="Delete question">
+                    Delete
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label for="editor-q-text" class="field-label">Question Prompt</label>
+                <textarea
+                  id="editor-q-text"
+                  class="textarea"
+                  maxlength="280"
+                  placeholder="Type your question here..."
+                ></textarea>
+              </div>
+
+              <div>
+                <label class="field-label">
+                  Answer Choices — Click the checkmark circle to mark correct answer(s)
+                </label>
+                <div id="editor-options-grid" class="editor-options-grid"></div>
+              </div>
+
+              <div class="editor-footer">
+                <div id="editor-status-msg" class="editor-status-msg">Ready</div>
+                <button type="button" id="btn-launch-custom" class="btn btn-primary btn-lg">
+                  Launch Live Lobby →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: HOST LIVE STAGE ==================== -->
+      <section id="view-host" class="view-section" hidden>
+        <!-- Host Stage A: Lobby -->
+        <div id="host-stage-lobby">
+          <div class="lobby-hero">
+            <div>
+              <p id="host-quiz-title" class="lobby-quiz-title">Quiz Title</p>
+              <div id="host-join-url" class="lobby-join-url">Join at ...</div>
+              <div id="host-pin-display" class="lobby-pin-display">000 000</div>
+              <div class="lobby-hero-actions">
+                <button type="button" id="btn-start-game" class="btn btn-primary btn-lg">
+                  Start Quiz
+                </button>
+                <button type="button" id="btn-copy-link" class="btn btn-secondary">
+                  Copy Join Link
+                </button>
+                <button type="button" id="btn-toggle-lock" class="btn btn-secondary">
+                  Lock Room
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="btn-expand-qr"
+              class="qr-card"
+              title="Click to enlarge QR code for the room"
+            >
+              <div id="host-qr-svg" class="qr-svg-wrap"></div>
+              <div class="qr-caption">Scan to Join • Click to Enlarge</div>
+            </button>
+          </div>
+
+          <div class="lobby-roster-bar">
+            <div class="player-count-pill">
+              <strong id="host-player-count">0</strong>
+              <span id="host-max-players">/ 200 Players Joined</span>
+            </div>
+            <span class="topic-meta" style="margin:0;">
+              Tip: Click a player badge × to remove them before starting.
+            </span>
+          </div>
+
+          <div id="host-players-grid" class="lobby-players-grid">
+            <div class="lobby-empty">Waiting for players to scan the QR code or enter the Game PIN...</div>
+          </div>
+        </div>
+
+        <!-- Host Stage B: Question Intro -->
+        <div id="host-stage-intro" class="intro-stage" hidden>
+          <div id="host-intro-counter" class="intro-counter">Question 1 of 10</div>
+          <div id="host-intro-multiplier" class="multiplier-badge" hidden>2x DOUBLE POINTS</div>
+          <h2 id="host-intro-text" class="intro-question-text">Get ready!</h2>
+          <div class="intro-progress-track">
+            <div id="host-intro-bar" class="intro-progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Host Stage C: Live Question & Reveal -->
+        <div id="host-stage-question" hidden>
+          <div class="question-hud">
+            <div class="question-badge-group">
+              <span id="host-q-step" class="q-step-pill">Q1 / 10</span>
+              <span id="host-q-multiplier" class="multiplier-badge" style="margin:0;" hidden>
+                2x DOUBLE POINTS
+              </span>
+            </div>
+
+            <div class="hud-center-timer">
+              <div id="host-timer-circle" class="timer-circle">20</div>
+              <div class="answered-counter">
+                <strong id="host-answered-count">0 / 0</strong>
+                <span>Answered</span>
+              </div>
+            </div>
+
+            <div>
+              <button type="button" id="btn-host-skip" class="btn btn-secondary">
+                End Timer Early
+              </button>
+              <button type="button" id="btn-host-next-from-reveal" class="btn btn-primary btn-lg" hidden>
+                Next: Leaderboard →
+              </button>
+            </div>
+          </div>
+
+          <div class="timer-bar-wrap">
+            <div id="host-q-timer-bar" class="timer-bar-fill"></div>
+          </div>
+
+          <div class="question-prompt-card">
+            <h2 id="host-q-text">Question text appears here</h2>
+          </div>
+
+          <div id="host-reveal-chart" class="reveal-chart-card" hidden>
+            <div class="reveal-chart-header">
+              <strong>Answer Breakdown</strong>
+              <span id="host-reveal-summary" class="topic-meta" style="margin:0;"></span>
+            </div>
+            <div id="host-reveal-bars" class="reveal-bars"></div>
+          </div>
+
+          <div id="host-answers-grid" class="answers-grid"></div>
+        </div>
+
+        <!-- Host Stage D: Leaderboard -->
+        <div id="host-stage-leaderboard" hidden>
+          <div class="leaderboard-card">
+            <div class="leaderboard-header">
+              <div>
+                <h2>Top Standings</h2>
+                <p id="host-lb-subtitle" class="topic-meta" style="margin:2px 0 0;"></p>
+              </div>
+              <button type="button" id="btn-host-next-from-lb" class="btn btn-primary btn-lg">
+                Next Question →
+              </button>
+            </div>
+            <div id="host-leaderboard-list" class="leaderboard-list"></div>
+          </div>
+        </div>
+
+        <!-- Host Stage E: Final Podium -->
+        <div id="host-stage-podium" class="podium-stage" hidden>
+          <h2 id="host-podium-title" class="podium-title">Final Podium</h2>
+          <p id="host-podium-subtitle" class="podium-subtitle"></p>
+
+          <div id="host-podium-columns" class="podium-columns"></div>
+
+          <div class="podium-actions">
+            <button type="button" id="btn-host-play-again" class="btn btn-primary btn-lg">
+              Play Again (Same Room)
+            </button>
+            <button type="button" id="btn-export-csv" class="btn btn-secondary">
+              Export Results CSV
+            </button>
+            <button type="button" id="btn-host-back-studio" class="btn btn-ghost">
+              Back to Studio
+            </button>
+          </div>
+
+          <div class="leaderboard-card" style="text-align:left;">
+            <div class="leaderboard-header">
+              <h3 style="margin:0;font-family:var(--font-display);">Top 10 Leaderboard</h3>
+            </div>
+            <div id="host-podium-leaderboard" class="leaderboard-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: PLAYER STAGE ==================== -->
+      <section id="view-player" class="view-section" hidden>
+        <div class="player-shell">
+          <div class="player-status-strip">
+            <span id="player-hud-identity">⚡ Player</span>
+            <span id="player-hud-score" class="player-status-score">0 pts</span>
+          </div>
+
+          <!-- Player A: Waiting in Lobby -->
+          <div id="player-stage-lobby" class="player-card">
+            <div id="player-lobby-avatar" class="player-big-emoji">⚡</div>
+            <h2 id="player-lobby-name">You're in!</h2>
+            <p id="player-lobby-quiz" style="color:var(--text-secondary);margin:0 0 12px;"></p>
+            <div class="topic-meta" id="player-lobby-count">Waiting for host to start...</div>
+          </div>
+
+          <!-- Player B: Get Ready Intro -->
+          <div id="player-stage-intro" class="player-card" hidden>
+            <div id="player-intro-counter" class="intro-counter">Question 1</div>
+            <h2 id="player-intro-text">Get ready!</h2>
+            <p style="color:var(--text-secondary);margin:8px 0 0;">Look up at the screen — options appear in a moment.</p>
+          </div>
+
+          <!-- Player C: Active Question Pad -->
+          <div id="player-stage-question" hidden>
+            <div class="player-question-box">
+              <div id="player-q-step" class="intro-counter" style="margin:0;">Q1</div>
+              <h2 id="player-q-text"></h2>
+            </div>
+
+            <div class="timer-bar-wrap">
+              <div id="player-q-timer-bar" class="timer-bar-fill"></div>
+            </div>
+
+            <div id="player-answers-pad" class="player-pad"></div>
+
+            <div id="player-locked-box" class="player-card" hidden>
+              <div class="player-big-emoji">🔒</div>
+              <h2>Answer Locked!</h2>
+              <p style="color:var(--text-secondary);margin:0;">
+                Waiting for the timer to finish and reveal the results...
+              </p>
+            </div>
+          </div>
+
+          <!-- Player D: Question Result -->
+          <div id="player-stage-result" hidden>
+            <div id="player-result-card" class="player-card">
+              <div id="player-result-emoji" class="player-big-emoji">🎉</div>
+              <h2 id="player-result-heading">Correct!</h2>
+              <div id="player-result-points" class="player-points-pop">+950 pts</div>
+              <p id="player-result-detail" style="margin:8px 0 0;"></p>
+              <p id="player-result-rank" class="player-rank-note"></p>
+            </div>
+          </div>
+
+          <!-- Player E: Final Podium -->
+          <div id="player-stage-podium" class="player-card" hidden>
+            <div class="player-big-emoji">🏆</div>
+            <h2 id="player-podium-rank">You finished #1!</h2>
+            <div id="player-podium-score" class="player-points-pop" style="background:var(--bg-subtle);color:var(--text-primary);">
+              0 pts
+            </div>
+            <p id="player-podium-stats" style="color:var(--text-secondary);margin:6px 0 18px;"></p>
+            <div id="player-podium-winners" class="leaderboard-list" style="text-align:left;margin-bottom:20px;"></div>
+            <button type="button" id="btn-player-leave" class="btn btn-dark">
+              Join Another Game
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Big Fullscreen QR Modal for 200-seat Auditoriums -->
+    <div id="qr-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Enlarged QR code">
+      <div class="modal-card">
+        <h2 style="font-family:var(--font-display);margin:0 0 4px;">Scan to Join QuizPulse</h2>
+        <p id="modal-qr-url" class="topic-meta" style="margin:0;word-break:break-all;"></p>
+        <div id="modal-qr-svg" class="modal-qr-big"></div>
+        <div id="modal-qr-pin" class="modal-pin">000 000</div>
+        <button type="button" id="btn-close-qr-modal" class="btn btn-dark" style="margin-top:12px;">
+          Close
+        </button>
+      </div>
+    </div>
+
+    <div id="toast-banner" class="toast-banner" hidden role="status" aria-live="polite"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/audio.js"></script>
+    <script src="/js/confetti.js"></script>
+    <script src="/js/editor.js"></script>
+    <script src="/js/app.js"></script>
+  </body>
+</html>
